@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Search, Bell, ShoppingCart, User } from 'lucide-react';
+import { Search, Bell, ShoppingCart, User, Mic } from 'lucide-react';  // Added Mic import
 import { useNavigate } from 'react-router-dom';
 import { MobileLayout } from '@/components/MobileLayout';
 import { ProductCard } from '@/components/ProductCard';
@@ -8,11 +8,47 @@ import { CategoryPill } from '@/components/CategoryPill';
 import { products, categories } from '@/data/products';
 import { useCart } from '@/contexts/CartContext';
 
+declare global {
+  interface Window {
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
+  }
+}
+
 const Index = () => {
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
   const { totalItems } = useCart();
+
+  // Added: Function to handle voice search
+  const handleVoiceSearch = () => {
+    if (!('SpeechRecognition' in window) && !('webkitSpeechRecognition' in window)) {
+      alert('Voice search is not supported in this browser.');
+      return;
+    }
+
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'en-US';  // Set language; adjust as needed (e.g., 'en-GB' for British English)
+    recognition.interimResults = false;  // Only final results
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setSearchQuery(transcript);  // Update search query with transcribed text
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech recognition error:', event.error);
+      // Optional: Show user-friendly message, e.g., toast notification
+    };
+
+    recognition.onend = () => {
+      // Optional: Reset any listening state if you add visual feedback
+    };
+
+    recognition.start();
+  };
 
   const filteredProducts = products.filter(product => {
     const matchesCategory = activeCategory === 'all' || 
@@ -78,8 +114,17 @@ const Index = () => {
             placeholder="Search equipment..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-muted border-none rounded-2xl py-3 sm:py-4 pl-10 sm:pl-12 pr-3 sm:pr-4 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all text-sm sm:text-base"
+            className="w-full bg-muted border-none rounded-2xl py-3 sm:py-4 pl-10 sm:pl-12 pr-10 sm:pr-12 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all text-sm sm:text-base"  // Adjusted padding-right to make space for mic button
           />
+          {/* Added: Microphone button for voice search */}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={handleVoiceSearch}
+            className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-muted-foreground hover:text-accent transition-colors"
+            title="Voice search"
+          >
+            <Mic className="w-full h-full" />
+          </motion.button>
         </motion.div>
 
         {/* AR Feature Banner */}
